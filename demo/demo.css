@@ -1,0 +1,23 @@
+@import "tofu/tofu.css";
+
+/* The demo's own. Colours and sizes come from tofu's tokens (var(--t-…)). */
+#text {
+  min-height: 12rem;
+}
+#record svg {
+  width: 1.1em;
+  height: 1.1em;
+}
+#record .stop,
+#record.on .mic {
+  display: none;
+}
+#record.on .stop {
+  display: inline;
+}
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  opacity: 0.8;
+}

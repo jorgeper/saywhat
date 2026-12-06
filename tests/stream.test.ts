@@ -112,6 +112,18 @@ test("an agent's access token opens a stream; a wrong one does not", async () =>
   expect(wrong.status).toBe(401);
 });
 
+test("a browser may give its token as a subprotocol, and only \"saywhat\" is answered", async () => {
+  const { token } = (await app.core.call(owner, "token.create", { name: "demo" })) as { token: string };
+  const ws = new WebSocket(`ws://127.0.0.1:${port}/v1/realtime`, [`saywhat.token.${token}`, "saywhat"]);
+  await new Promise((r, j) => ((ws.onopen = r), (ws.onerror = j)));
+  expect(ws.protocol).toBe("saywhat");
+  ws.close();
+  const ask = (protocols: string) => fetch(`http://127.0.0.1:${port}/v1/realtime`, { headers: { upgrade: "websocket", "sec-websocket-protocol": protocols } });
+  expect((await ask("saywhat, saywhat.token.sm_nope")).status).toBe(401);
+  expect((await ask("saywhat, saywhat.token.")).status).toBe(401);
+  expect((await ask(`saywhat.token.${token}`)).status).toBe(400);
+});
+
 test("the session starts on the default model, and a client may pick another before its audio", async () => {
   const s = await connect();
   expect((await s.next("session.created")).session).toMatchObject({ model: "small", models: ["small", "big"], language: "auto", sample_rate: 16000 });

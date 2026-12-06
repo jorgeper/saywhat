@@ -132,6 +132,11 @@ Use either:
 
 - **An access token**, for a program: `Authorization: Bearer <token>` on the upgrade request. Make one with
   `saywhat token create <name>` (it is shown once). The owner's token from `~/.saywhat/.env` also works.
+- **An access token as a subprotocol**, for a browser page that has no server of its own: a browser cannot set
+  headers on a WebSocket, so it offers the subprotocols `saywhat` and `saywhat.token.<token>`:
+  `new WebSocket(url, ["saywhat", "saywhat.token." + token])`. saywhat answers with `saywhat` alone, never the
+  token. A token offered without `saywhat` is refused with 400. The page keeps a token, so give it one of its own
+  that you can revoke.
 - **A ticket**, for a browser, which cannot set headers on a WebSocket: call the method `stream.ticket` (from the
   page, `call("stream.ticket")`; with a token, `POST /rpc` on the core). Then open
   `…/v1/realtime?ticket=<ticket>` within 30 seconds. A ticket works once.
@@ -199,6 +204,27 @@ ws.onmessage = (m) => {
 };
 // for each 100 ms of microphone audio: ws.send(pcm16Chunk)
 // when done: ws.send(JSON.stringify({ type: "session.close" }))
+```
+
+### The demo
+
+`demo/` is a static page that any app could be: a box and a Record button that streams the microphone straight to
+the stream, signed in with an access token as a subprotocol. It looks like the other apps, with
+[tofu](https://github.com/jorgeper/tofu). Its client, `demo/saywhat-client.js`, has no dependencies; copy it into
+an app. On this computer:
+
+```powershell
+saywhat token create demo                 # paste it into the page once; it stays in that browser
+bun --port=8094 demo/index.html           # then open http://localhost:8094
+```
+
+The microphone needs localhost or HTTPS, so on this computer open it as `localhost`. From another device it needs
+HTTPS: build it as plain files and publish the folder through Tailscale Serve on a port of its own, beside the
+stream on 8443 as above. The page then finds the stream at `wss://<machine>.<tailnet>.ts.net:8443/v1/realtime`.
+
+```powershell
+bun build demo/index.html --outdir "$env:LOCALAPPDATA\saywhat-demo" --minify
+tailscale serve --bg --https=8444 "$env:LOCALAPPDATA\saywhat-demo"
 ```
 
 ### For daemon

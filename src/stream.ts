@@ -7,6 +7,9 @@ import { BYTES_PER_SECOND, SAMPLE_RATE, Vad, type VadEvent } from "./audio.ts";
 import type { Holder, Tickets } from "./tickets.ts";
 
 export const PATH = "/v1/realtime";
+/** The subprotocol saywhat answers with, and the prefix of one that carries an access token from a browser. */
+export const PROTOCOL = "saywhat";
+const TOKEN_PROTOCOL = "saywhat.token.";
 const LANGUAGE = /^(auto|[a-z]{2,3}(-[A-Za-z]{2,4})?)$/;
 /** Audio kept for telling an utterance's language. */
 const KEEP_SECONDS = 60;
@@ -71,13 +74,19 @@ export function startStream(o: StreamOptions): Stream {
       // Tailscale Serve may hand on `/v1/realtime` with its path or without it.
       if (url.pathname !== PATH && url.pathname !== "/") return text(404, "Not found.");
       if (req.headers.get("upgrade")?.toLowerCase() !== "websocket") return text(426, `Open ${PATH} as a WebSocket.`);
+      // A browser cannot set headers on a WebSocket, but it can offer subprotocols: ["saywhat", "saywhat.token.<token>"].
+      const offered = (req.headers.get("sec-websocket-protocol") ?? "").split(",").map((p) => p.trim());
+      const inProtocol = offered.find((p) => p.startsWith(TOKEN_PROTOCOL))?.slice(TOKEN_PROTOCOL.length);
+      if (inProtocol !== undefined && !offered.includes(PROTOCOL)) return text(400, `Offer the subprotocol "${PROTOCOL}" beside the token.`);
       const ticket = url.searchParams.get("ticket");
-      const bearer = /^Bearer (.+)$/i.exec(req.headers.get("authorization") ?? "")?.[1];
-      const holder = ticket !== null ? o.tickets.take(ticket) : bearer !== undefined ? o.authorize(bearer) : null;
+      const bearer = /^Bearer (.+)$/i.exec(req.headers.get("authorization") ?? "")?.[1] ?? inProtocol;
+      const holder = ticket !== null ? o.tickets.take(ticket) : bearer ? o.authorize(bearer) : null;
       if (holder === null) return text(401, "A ticket (stream.ticket) or an access token is needed.");
       if (open.size >= o.maxSessions) return text(503, "Too many streams are open; try again later.");
       const data: Data = { holder, model: url.searchParams.get("model"), language: url.searchParams.get("language") };
-      return srv.upgrade(req, { data }) ? undefined : text(400, "The WebSocket could not be opened.");
+      // Named here, or Bun would answer with the first one offered, which may be the token.
+      const headers = offered.includes(PROTOCOL) ? { "sec-websocket-protocol": PROTOCOL } : undefined;
+      return srv.upgrade(req, { data, headers }) ? undefined : text(400, "The WebSocket could not be opened.");
     },
     websocket: {
       maxPayloadLength: 1 << 20,

@@ -9,3 +9,5 @@
   NeMo-Speech.cpp with Nemotron 3.5 ASR Streaming, and saywhat starts the server, gives it a key and restarts it
   if it dies.
 - `saywhat listen <file>` streams an audio file. The page is a test page: talk and see the text.
+- A browser page may give its access token as a WebSocket subprotocol (`saywhat.token.<token>`, beside
+  `saywhat`). `demo/` is a static page with tofu's look that dictates into a box this way.
