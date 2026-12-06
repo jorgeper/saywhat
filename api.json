@@ -1,0 +1,146 @@
+{
+  "app": "saywhat",
+  "methods": {
+    "me": {
+      "about": "Who you are to this app.",
+      "who": [
+        "*"
+      ],
+      "tool": "me",
+      "input": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    "models.list": {
+      "about": "The speech-to-text models this saywhat offers, which is the default, and whether each is ready.",
+      "who": [
+        "agent",
+        "member"
+      ],
+      "tool": "models_list",
+      "input": {
+        "type": "object",
+        "properties": {}
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "engine": {
+              "type": "string"
+            },
+            "default": {
+              "type": "boolean"
+            },
+            "ready": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "name",
+            "engine",
+            "default",
+            "ready"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "status": {
+      "about": "Whether the core is running, its version and since when.",
+      "who": [
+        "agent"
+      ],
+      "tool": "status",
+      "input": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    "stream.ticket": {
+      "about": "A ticket to open the audio stream once, within 30 seconds: ws://127.0.0.1:<port>/v1/realtime?ticket=<ticket>.",
+      "who": [
+        "agent",
+        "member"
+      ],
+      "tool": "stream_ticket",
+      "input": {
+        "type": "object",
+        "properties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "ticket": {
+            "type": "string"
+          },
+          "expires_at": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "port": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticket",
+          "expires_at",
+          "port",
+          "path"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "token.create": {
+      "about": "Make an access token for an agent. It is shown once.",
+      "who": [],
+      "input": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The token's name, like laptop."
+          }
+        },
+        "required": [
+          "name"
+        ]
+      }
+    },
+    "token.list": {
+      "about": "The access tokens: name, when made and when last used. Never a token.",
+      "who": [],
+      "input": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    "token.revoke": {
+      "about": "End an access token.",
+      "who": [],
+      "input": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The token's name, like laptop."
+          }
+        },
+        "required": [
+          "name"
+        ]
+      }
+    }
+  }
+}

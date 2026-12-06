@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>saywhat</title>
+    <link rel="stylesheet" href="./app.css">
+    <script type="module" src="./app.ts"></script>
+  </head>
+  <body>
+    <tofu-shell name="saywhat">
+      <main class="t-page">
+        <form id="controls" class="t-inline">
+          <select id="model" class="t-input" aria-label="Model"></select>
+          <select id="language" class="t-input" aria-label="Language">
+            <option value="auto">Any language</option>
+            <option value="en">English</option>
+            <option value="es">Spanish</option>
+          </select>
+          <button id="talk" class="t-btn">Start talking</button>
+        </form>
+        <p id="status" class="muted">Press Start and say something.</p>
+        <div id="transcript" class="t-stack"></div>
+        <p id="partial" class="partial"></p>
+      </main>
+    </tofu-shell>
+  </body>
+</html>

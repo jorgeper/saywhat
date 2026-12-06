@@ -1,0 +1,24 @@
+{
+  "name": "saywhat",
+  "version": "0.1.0",
+  "private": true,
+  "bin": {
+    "saywhat": "src/main.ts"
+  },
+  "type": "module",
+  "scripts": {
+    "start": "bun src/main.ts setup && bun src/main.ts serve",
+    "dev": "bun src/main.ts setup && bun --watch src/main.ts serve",
+    "test": "bun test",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.4",
+    "typescript": "^7.0.2"
+  },
+  "dependencies": {
+    "spacemonkey": "github:jorgeper/spacemonkey#v0.4.0",
+    "tofu": "github:jorgeper/tofu#v0.8.0",
+    "zod": "^4"
+  }
+}

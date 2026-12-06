@@ -1,0 +1,11 @@
+# Changelog
+
+## Unreleased
+
+- First version. A spacemonkey app with an audio WebSocket on its own port (8093). Clients stream PCM16 16 kHz
+  and get partial and final transcripts, with word timings and the language. Access is by access token or
+  single-use ticket.
+- Models are named in `config.toml`, and clients pick one by name. One engine so far, `nemo-speech`. It runs
+  NeMo-Speech.cpp with Nemotron 3.5 ASR Streaming, and saywhat starts the server, gives it a key and restarts it
+  if it dies.
+- `saywhat listen <file>` streams an audio file. The page is a test page: talk and see the text.

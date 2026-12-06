@@ -1,0 +1,19 @@
+@import "tofu/tofu.css";
+
+/* saywhat's own. Colours and sizes come from tofu's tokens (var(--t-…)). */
+#controls {
+  margin-block-end: 1rem;
+}
+.muted {
+  opacity: 0.7;
+}
+.partial {
+  opacity: 0.6;
+  font-style: italic;
+  min-height: 1.5em;
+}
+.lang {
+  font-size: 0.8em;
+  opacity: 0.6;
+  margin-inline-end: 0.5em;
+}
