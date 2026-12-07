@@ -53,8 +53,8 @@ export interface Model {
   detectLanguage?(pcm: Uint8Array<ArrayBuffer>): Promise<string | null>;
 }
 
-/** What an engine is given to make a model: where to log and where its own logs go. */
-export type EngineContext = { log: (msg: string, fields?: Record<string, unknown>) => void; logsDir: string };
+/** What an engine is given to make a model: where to log, where its own logs go, and where it may keep state between runs. */
+export type EngineContext = { log: (msg: string, fields?: Record<string, unknown>) => void; logsDir: string; stateDir: string };
 
 /** Makes a model from its config section. Throws an Error whose message says what is wrong with the settings. */
 export type Engine = (name: string, settings: Record<string, unknown>, ctx: EngineContext) => Model;

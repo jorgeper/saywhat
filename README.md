@@ -57,7 +57,35 @@ bun src/main.ts listen talk.wav --language es --fast
 To try the page on this computer: `bun src/main.ts serve --as you@example.com`, then open
 http://127.0.0.1:8092. The browser only lets the page use the microphone on localhost or over HTTPS.
 
-`bun link` makes `saywhat` a command, so these become `saywhat setup`, `saywhat serve`, and so on.
+`bun link` makes `saywhat` a command, so these become `saywhat setup`, `saywhat serve`, and so on. It puts the
+command in `~/.bun/bin`, which must be on the PATH: a Bun installed with winget does not put it there.
+
+### Keeping it running
+
+`serve` runs in its terminal and stops when the terminal closes. To run saywhat with no terminal:
+
+```powershell
+bun src/main.ts start              # in the background; its output goes to ~/.saywhat/logs/serve.out
+bun src/main.ts stop               # stops it, and the nemo-speech it started
+bun src/main.ts restart            # after pulling a change, say
+```
+
+On Windows, to have it start each time you log in, with no window:
+
+```powershell
+bun src/main.ts service install    # a Task Scheduler task named saywhat; it also starts saywhat now
+bun src/main.ts service status     # whether the task is installed and saywhat is running
+bun src/main.ts service uninstall  # no more start at log-in; saywhat keeps running until `stop`
+```
+
+The task runs `bun src/main.ts serve` from this folder, with the bun on your PATH, under `conhost --headless`.
+It holds no token. After moving this folder, run `service install --force`. The task uses `~/.saywhat`, so it
+cannot be installed while `SAYWHAT_HOME` is set. If saywhat stops by itself, it is started again at the next
+log-in, or with `start`.
+
+If saywhat was killed and left its nemo-speech holding the model's port, the next `serve` stops that process
+and starts its own. It only does this for a process it recorded starting, and only when that process is
+nemo-speech.
 
 ### On the tailnet
 
@@ -241,7 +269,8 @@ Each is a call from the page, a command (`saywhat models list`) and a tool for a
 - `stream.ticket`: a ticket for one stream, plus the stream's port and path.
 - The kit's own: `me`, `status`, `token create|list|revoke`.
 
-And one command of its own: `saywhat listen <file> [--model <name>] [--language <code>] [--fast] [--partials]`.
+And commands of its own: `saywhat listen <file> [--model <name>] [--language <code>] [--fast] [--partials]`,
+`saywhat start | stop | restart`, and `saywhat service install | uninstall | status` (see "Keeping it running").
 
 ## Working on it
 
@@ -259,6 +288,6 @@ plus a `config.toml` there that gives the model another `url` port. Then `bun sr
 
 - A second engine: Mistral Voxtral Realtime 4B (vLLM in WSL2 or Docker).
 - Silero VAD or semantic end-of-turn detection. Endpointing is nemo-speech's silence timer.
-- Running as a Windows service. For now `serve` runs in a terminal. If saywhat is killed hard, its nemo-speech
-  keeps running and holds port 8090 until it is stopped.
+- Starting at log-in on macOS or Linux. There, use `start` after logging in, or run `serve` under launchd or
+  systemd.
 - daemon's `/stt` relay.

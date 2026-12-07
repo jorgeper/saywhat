@@ -2,12 +2,13 @@
 // as Nemotron 3.5 ASR Streaming. saywhat speaks its realtime WebSocket for audio and asks its REST endpoint which
 // language a finished utterance was in, since the realtime events do not say. With `launch` (the default)
 // saywhat starts the server itself, on 127.0.0.1, with a key made for that run, and starts it again if it dies.
-import { closeSync, existsSync, openSync } from "node:fs";
+import { closeSync, existsSync, openSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { randomBytes } from "node:crypto";
 import { join } from "node:path";
 import { z } from "zod";
 import type { BackendEvent, BackendStream, Engine, EngineContext, Model, StreamOptions, Word } from "../engine.ts";
 import { wav } from "../audio.ts";
+import { alive, programOf } from "../procs.ts";
 
 const Settings = z
   .object({
@@ -28,6 +29,8 @@ const LOCAL = new Set(["127.0.0.1", "localhost", "[::1]"]);
 /** How much audio a stream keeps while its socket opens: past this the client is sending faster than real time. */
 const MAX_PENDING_BYTES = 32_000 * 30;
 const DETECT_TIMEOUT_MS = 5_000;
+/** How long a server left from an earlier run has to let go of its port. */
+const LEFTOVER_STOP_MS = 10_000;
 
 export const nemoSpeech: Engine = (name, raw, ctx) => {
   const parsed = Settings.safeParse(raw);
@@ -206,6 +209,8 @@ class Server {
   private backoff = 1_000;
   private retry: ReturnType<typeof setTimeout> | undefined;
   private readonly logFile: string;
+  /** The pid of the server this saywhat started, while it runs: how the next saywhat knows one left behind. */
+  private readonly pidFile: string;
 
   constructor(
     private name: string,
@@ -214,11 +219,16 @@ class Server {
     private ctx: EngineContext,
   ) {
     this.logFile = join(ctx.logsDir, `${name}.log`);
+    this.pidFile = join(ctx.stateDir, `${name}.pid`);
   }
 
   async start(): Promise<void> {
     if (await answers(`${this.base}/health`)) {
-      throw new Error(`Something already answers at ${this.base}, where saywhat would start ${this.name}'s server. Stop it, or set launch = false for that model.`);
+      // A saywhat that was killed hard leaves its nemo-speech running, still holding the port. That one is ours
+      // to stop; anything else there is not.
+      if (!(await this.stopLeftover())) {
+        throw new Error(`Something already answers at ${this.base}, where saywhat would start ${this.name}'s server. Stop it, or set launch = false for that model.`);
+      }
     }
     try {
       await this.spawn();
@@ -232,7 +242,47 @@ class Server {
     this.stopping = true;
     this.up = false;
     clearTimeout(this.retry);
-    this.proc?.kill();
+    const proc = this.proc;
+    proc?.kill();
+    if (proc) this.forget(proc.pid);
+  }
+
+  /**
+   * Stops the server an earlier saywhat started and left running, as its pid file names it: only when that pid
+   * is alive and runs nemo-speech, and only until the port is free. Whether it did.
+   */
+  private async stopLeftover(): Promise<boolean> {
+    let pid: number;
+    try {
+      pid = Number(readFileSync(this.pidFile, "utf8").trim());
+    } catch {
+      return false;
+    }
+    if (!Number.isInteger(pid) || pid <= 0 || !alive(pid) || programOf(pid) !== "nemo-speech") return false;
+    this.ctx.log("model server left from an earlier run, stopping it", { model: this.name, pid });
+    try {
+      process.kill(pid);
+    } catch {
+      return false;
+    }
+    const until = Date.now() + LEFTOVER_STOP_MS;
+    while (Date.now() < until) {
+      if (!(await answers(`${this.base}/health`))) {
+        this.forget(pid);
+        return true;
+      }
+      await Bun.sleep(250);
+    }
+    return false;
+  }
+
+  /** Removes the pid file when it still names `pid`. */
+  private forget(pid: number): void {
+    try {
+      if (readFileSync(this.pidFile, "utf8").trim() === String(pid)) rmSync(this.pidFile, { force: true });
+    } catch {
+      // no file: nothing to forget
+    }
   }
 
   /** Starts the server again after a wait that doubles each time, up to half a minute, until it is ready. */
@@ -263,10 +313,12 @@ class Server {
       closeSync(fd);
     }
     this.proc = proc;
+    writeFileSync(this.pidFile, String(proc.pid));
     this.ctx.log("model server starting", { model: this.name, pid: proc.pid, command: args.join(" ") });
     let exited = false;
     void proc.exited.then((code) => {
       exited = true;
+      this.forget(proc.pid);
       if (this.proc !== proc) return;
       const wasUp = this.up;
       this.up = false;

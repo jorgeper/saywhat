@@ -11,3 +11,6 @@
 - `saywhat listen <file>` streams an audio file. The page is a test page: talk and see the text.
 - A browser page may give its access token as a WebSocket subprotocol (`saywhat.token.<token>`, beside
   `saywhat`). `demo/` is a static page with tofu's look that dictates into a box this way.
+- saywhat can run without a terminal: `saywhat start`, `stop` and `restart`. On Windows, `saywhat service
+  install` starts it at each log-in with no window. If a saywhat that was killed left its model server
+  running, the next start stops that server instead of failing to load the model.
