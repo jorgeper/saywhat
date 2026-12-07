@@ -1,0 +1,2 @@
+# api.json is compared byte for byte with what spacemonkey writes, which uses LF.
+api.json text eol=lf
