@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.1.0 - 2026-12-06
+
 - First version. A spacemonkey app with an audio WebSocket on its own port (8093). Clients stream PCM16 16 kHz
   and get partial and final transcripts, with word timings and the language. Access is by access token or
   single-use ticket.
