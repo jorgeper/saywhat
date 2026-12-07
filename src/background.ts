@@ -4,7 +4,7 @@
 import { spawn } from "node:child_process";
 import { closeSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, resolve, win32 } from "node:path";
 import { type AppDef, type CommandIo, loadConfig, paths, start as startApp } from "spacemonkey";
 import { readSettings } from "./config.ts";
 import { alive, programOf } from "./procs.ts";
@@ -127,13 +127,14 @@ function windowsOnly(d: BackgroundDeps): void {
 
 /**
  * The task's script: at log-in, `bun src/main.ts serve` under a console of its own that has no window
- * (`conhost --headless`), run as the person, with no time limit.
+ * (`conhost --headless`), run as the person, with no time limit. Its paths are Windows paths whichever platform
+ * makes it.
  */
 export function taskScript(d: BackgroundDeps): string {
-  const conhost = join(process.env.WINDIR ?? "C:\\Windows", "System32", "conhost.exe");
+  const conhost = win32.join(process.env.WINDIR ?? "C:\\Windows", "System32", "conhost.exe");
   const args = `--headless "${d.bun}" "${d.main}" serve`;
   return [
-    `$a = New-ScheduledTaskAction -Execute ${ps(conhost)} -Argument ${ps(args)} -WorkingDirectory ${ps(dirname(dirname(d.main)))}`,
+    `$a = New-ScheduledTaskAction -Execute ${ps(conhost)} -Argument ${ps(args)} -WorkingDirectory ${ps(win32.dirname(win32.dirname(d.main)))}`,
     `$t = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME`,
     `$s = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1)`,
     `Register-ScheduledTask -TaskName ${ps(TASK_NAME)} -Description 'saywhat: streaming speech-to-text for the tailnet' -Action $a -Trigger $t -Settings $s -Force | Out-Null`,
