@@ -234,24 +234,72 @@ ws.onmessage = (m) => {
 // when done: ws.send(JSON.stringify({ type: "session.close" }))
 ```
 
+### From a browser app
+
+`saywhat/web` takes the microphone, streams it to saywhat and hands back what is said. It is plain JavaScript
+with types and no dependencies. Its source fits [tofu](https://github.com/jorgeper/tofu)'s `<tofu-dictate>` by
+shape, without importing tofu. Add `"saywhat": "github:jorgeper/saywhat#v0.2.0"` to the app's dependencies.
+
+```ts
+import { saywhatSource, tokenProtocol, WORKLET_FILE } from "saywhat/web";
+
+const source = saywhatSource({
+  connect: async () => ({ url: `wss://${location.host}/api/dictate` }), // called for each dictation
+  worklet: "/dictate-worklet.js",                                       // where the page serves the worklet
+  model: "nemotron",                                                    // optional
+});
+document.querySelector("tofu-dictate").source = source;
+```
+
+`connect` says how to reach a stream, as `{ url, protocols? }`. The source always offers the subprotocol
+`saywhat`, and anything in `protocols` beside it. Use one of these:
+
+- **A relay on the app's own server**, with no token on the page: `{ url: "wss://<app>/api/dictate" }`. The
+  server holds an access token, opens `ws://127.0.0.1:8093/v1/realtime` with `Authorization: Bearer`, and passes
+  frames both ways unchanged. It answers the browser's upgrade with the subprotocol `saywhat`.
+- **A ticket from the app's server** (`stream.ticket`), in the url: `{ url: "wss://…/v1/realtime?ticket=" +
+  ticket }`. `connect` is called for each dictation, so each gets a fresh ticket.
+- **An access token**, as the demo does: `{ url, protocols: [tokenProtocol(token)] }`.
+
+The microphone's audio goes through an AudioWorklet, `web/pcm16-worklet.js`. It loads from a file of its own,
+never a `blob:` or `data:` URL, as a page with `script-src 'self'` blocks those. `WORKLET_FILE` is its path on
+disk, so the app's server can serve it at an address of its own, such as `new Response(Bun.file(WORKLET_FILE))`
+for `/dictate-worklet.js`. That address is the `worklet` option.
+
+`source.start({ language }, { partial, final, speech, error, end })` resolves to `{ stop() }` once the
+microphone is on:
+
+- `partial(text)` is the utterance so far, `final(text, info)` the utterance done, with its whole `completed`
+  event as `info`. `speech(true | false)` follows saywhat's speech detector.
+- `error({ code, message })` gives the stream's own codes (`model_unavailable`, `unknown_model`, …), and
+  `unreachable` when the socket did not open (the browser does not say why).
+- `end()` is called once, whoever ended the stream.
+- `stop()` sends `session.close`, so the last words still arrive, and then `end()`. Audio said before the socket
+  opened is kept and sent when it does.
+
+`start` rejects with `{ code, message }` when the microphone cannot be had: `mic_denied`, `no_mic` (also when the
+page is not on localhost or HTTPS, or the worklet cannot be loaded), or `unreachable` when `connect` fails.
+
 ### The demo
 
-`demo/` is a static page that any app could be: a box and a Record button that streams the microphone straight to
-the stream, signed in with an access token as a subprotocol. It looks like the other apps, with
-[tofu](https://github.com/jorgeper/tofu). Its client, `demo/saywhat-client.js`, has no dependencies; copy it into
-an app. On this computer:
+`demo/` is a page that any app could be: a box and a Record button that uses `saywhat/web` to stream the
+microphone straight to the stream, signed in with an access token as a subprotocol. It has no server of its own:
+`demo/serve.ts` only serves its files, with the worklet beside the page. It looks like the other apps, with tofu.
+On this computer:
 
 ```powershell
 saywhat token create demo                 # paste it into the page once; it stays in that browser
-bun --port=8094 demo/index.html           # then open http://localhost:8094
+bun demo/serve.ts 8094                    # then open http://localhost:8094
 ```
 
 The microphone needs localhost or HTTPS, so on this computer open it as `localhost`. From another device it needs
-HTTPS: build it as plain files and publish the folder through Tailscale Serve on a port of its own, beside the
-stream on 8443 as above. The page then finds the stream at `wss://<machine>.<tailnet>.ts.net:8443/v1/realtime`.
+HTTPS: build it as plain files, put the worklet beside them, and publish the folder through Tailscale Serve on a
+port of its own, beside the stream on 8443 as above. The page then finds the stream at
+`wss://<machine>.<tailnet>.ts.net:8443/v1/realtime`.
 
 ```powershell
 bun build demo/index.html --outdir "$env:LOCALAPPDATA\saywhat-demo" --minify
+Copy-Item web/pcm16-worklet.js "$env:LOCALAPPDATA\saywhat-demo"
 tailscale serve --bg --https=8444 "$env:LOCALAPPDATA\saywhat-demo"
 ```
 

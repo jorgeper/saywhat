@@ -5,6 +5,13 @@
   "bin": {
     "saywhat": "src/main.ts"
   },
+  "exports": {
+    "./web": {
+      "types": "./web/index.d.ts",
+      "default": "./web/index.js"
+    },
+    "./web/pcm16-worklet.js": "./web/pcm16-worklet.js"
+  },
   "type": "module",
   "scripts": {
     "start": "bun src/main.ts setup && bun src/main.ts serve",

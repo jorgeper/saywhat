@@ -1,7 +1,7 @@
-// The demo page: a box, a Record button, and where saywhat is. Everything that talks to saywhat is in
-// saywhat-client.js; this file only wires it to the page.
+// The demo page: a box, a Record button, and where saywhat is. Everything that talks to saywhat is saywhat/web's
+// source; this file only wires it to the page. An app with tofu's <tofu-dictate> gives it the source instead.
 import { toast } from "tofu";
-import { startDictation } from "./saywhat-client.js";
+import { saywhatSource, tokenProtocol } from "../web/index.js";
 
 const $ = (id) => document.getElementById(id);
 const box = $("text");
@@ -53,31 +53,37 @@ async function start() {
   if (!fields.url.checkValidity()) return toast("Give the stream's address, such as ws://127.0.0.1:8093/v1/realtime.");
   const token = fields.token.value.trim();
   if (token === "") return toast("Paste an access token first: saywhat token create demo.");
+  let protocols;
+  try {
+    protocols = [tokenProtocol(token)];
+  } catch (e) {
+    return toast(e.message);
+  }
+  const url = fields.url.value.trim();
+  // The worklet is served beside the page: by demo/serve.ts, or copied in when the page is built.
+  const source = saywhatSource({ connect: () => ({ url, protocols }), worklet: "./pcm16-worklet.js" });
   before = box.value.trimEnd();
   finals = [];
   partial = "";
   show("starting");
   try {
-    dictation = await startDictation({
-      url: fields.url.value.trim(),
-      token,
-      language: fields.language.value,
-      onPartial(text) {
+    dictation = await source.start({ language: fields.language.value }, {
+      partial(text) {
         partial = text;
         write();
       },
-      onFinal(text) {
+      final(text) {
         finals.push(text);
         partial = "";
         write();
       },
-      onSpeech(speaking) {
+      speech(speaking) {
         if (state === "recording") show("recording", speaking);
       },
-      onError(error) {
+      error(error) {
         toast(error.message);
       },
-      onClose() {
+      end() {
         // Words that never got their final are kept as they were heard.
         if (partial !== "") finals.push(partial);
         partial = "";
@@ -90,7 +96,7 @@ async function start() {
   } catch (e) {
     dictation = null;
     show("idle");
-    toast(e?.name === "NotAllowedError" ? "The browser did not let this page use the microphone." : e?.name === "NotFoundError" ? "There is no microphone." : (e?.message ?? "Recording could not start."));
+    toast(e?.message ?? "Recording could not start.");
   }
 }
 
