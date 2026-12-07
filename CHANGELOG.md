@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.2.0 - 2026-12-07
+
 ### Added
 
 - Browser apps can dictate with `saywhat/web`: a source for tofu's `<tofu-dictate>` that takes the microphone and

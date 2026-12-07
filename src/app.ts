@@ -26,7 +26,7 @@ export function makeDef(opts: { engines?: Record<string, Engine>; streamPort?: n
 
   const self: AppDef & { stream(): Stream | null } = {
     name: "saywhat",
-    version: "0.1.0",
+    version: "0.2.0",
     about: "saywhat turns speech into text as it is spoken, on this computer's GPU, for apps on the tailnet. Audio streams over a WebSocket; the models it runs are set in config.toml.",
     port: 8091,
     pagePort: 8092,
